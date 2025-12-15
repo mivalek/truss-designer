@@ -1,6 +1,6 @@
 import { Box } from "@react-three/drei";
 import React, { Dispatch, ForwardedRef, SetStateAction } from "react";
-import { IControl } from "../types/IControls";
+import { IControl } from "../types/IData";
 
 function ControlHandle({
   ref,

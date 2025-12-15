@@ -1,13 +1,13 @@
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import "./App.css";
 import { IBeam, ITrussSpecification, Point } from "./types/ITrussSpecification";
 import { Vector3 } from "three";
-import { IControls } from "./types/IControls";
+import { IControls } from "./types/IData";
 import { ILimits, TLimit } from "./types/ILimits";
 import Input from "./Input";
 import Palette from "./icons/Palette";
-import { getY, radToDeg, trussLength } from "./lib/utils";
-import { degToRad } from "three/src/math/MathUtils";
+import { getY, trussLength } from "./lib/utils";
+import { degToRad, radToDeg } from "three/src/math/MathUtils";
 import Viewer from "./components/Viewer";
 
 function App() {
@@ -17,7 +17,12 @@ function App() {
   const [useColour, setUseColour] = useState(false);
   const [maxPanelSpacing, setMaxPanelSpacing] = useState(1.5);
 
+  const halfWidth = trussWidth / 2;
+  const angleInRad = degToRad(pitch);
+  const trussHeight = getY(halfWidth, angleInRad);
   const beamWidthInMetres = beamWidth / 100;
+  const nPanels = Math.ceil(halfWidth / maxPanelSpacing);
+  const panelSpacing = halfWidth / nPanels;
 
   const settings = useMemo(() => ({ colour: useColour }), [useColour]);
 
@@ -39,40 +44,34 @@ function App() {
     };
   }, [trussWidth]);
 
-  const data: { specs: ITrussSpecification; ctrl: IControls } = useMemo(() => {
-    const halfWidth = trussWidth / 2;
-    const angle = degToRad(pitch);
-    const apexY = getY(halfWidth, angle);
-    const apexPoint: Point = { x: 0, y: apexY };
-
-    const nPanels = Math.ceil(halfWidth / maxPanelSpacing);
-    const panelSpacing = halfWidth / nPanels;
-    const heightFactor = getY(panelSpacing, angle);
+  const specs: ITrussSpecification = useMemo(() => {
+    const apexPoint: Point = { x: 0, y: trussHeight };
+    const heightFactor = getY(panelSpacing, angleInRad);
     const bottomChord: IBeam = {
       length: trussWidth,
-      position: new Vector3(),
+      position: new Vector3(halfWidth),
       rotation: degToRad(90),
       size: beamWidthInMetres,
       id: "bottom-chord",
       points: [
-        { x: -halfWidth, y: 0 },
-        { x: halfWidth, y: 0 },
+        { x: -trussWidth, y: 0 },
+        { x: trussWidth, y: 0 },
       ],
     };
     const topChords: IBeam[] = [
       {
         id: "top-right-chord",
-        length: trussLength({ x: halfWidth, y: apexY }),
-        position: new Vector3(halfWidth / 2, apexY / 2, 0),
+        length: trussLength({ x: halfWidth, y: trussHeight }),
+        position: new Vector3(halfWidth),
         rotation: degToRad(90 - pitch),
         size: beamWidthInMetres,
         points: [{ x: halfWidth, y: 0 }, apexPoint],
       },
       {
         id: "top-left-chord",
-        length: trussLength({ x: halfWidth, y: apexY }),
-        position: new Vector3(-halfWidth / 2, apexY / 2, 0),
-        rotation: degToRad(90 + pitch),
+        length: trussLength({ x: halfWidth, y: trussHeight }),
+        position: new Vector3(-halfWidth),
+        rotation: degToRad(pitch - 90),
         size: beamWidthInMetres,
         points: [
           {
@@ -88,8 +87,8 @@ function App() {
     const verticalMembers: IBeam[] = [
       {
         id: "axial-member",
-        length: apexY,
-        position: new Vector3(0, apexY / 2, 0),
+        length: trussHeight,
+        position: new Vector3(0),
         rotation: 0,
         size: beamWidthInMetres,
         points: [{ x: 0, y: 0 }, apexPoint],
@@ -106,7 +105,7 @@ function App() {
         verticalMembers.push({
           id: (j > 0 ? "right" : "left") + "-vertical-member" + i,
           length: yCoord,
-          position: new Vector3(verticalX, yCoord / 2, 0),
+          position: new Vector3(verticalX),
           rotation: 0,
           size: beamWidthInMetres,
           points: [{ x: verticalX, y: 0 }, endPoint],
@@ -114,15 +113,11 @@ function App() {
         // diagonal members
         const diagonalX = (i - 1) * panelSpacing * j;
         const length = trussLength({ x: panelSpacing, y: yCoord });
-        const theta = degToRad(90) + Math.atan2(yCoord, panelSpacing);
+        const theta = Math.atan2(yCoord, panelSpacing) - degToRad(90);
         const diagonalMember: IBeam = {
           id: (j > 0 ? "right" : "left") + "-diagonal-member" + i,
           length,
-          position: new Vector3(
-            diagonalX + (panelSpacing / 2) * j,
-            yCoord / 2,
-            0
-          ),
+          position: new Vector3(diagonalX),
           rotation: theta * j,
           size: beamWidthInMetres,
           points: [{ x: diagonalX, y: 0 }, endPoint],
@@ -131,14 +126,25 @@ function App() {
       }
     }
 
-    const trussSpecification: ITrussSpecification = {
+    return {
       topChords,
       diagonalMembers,
       verticalMembers,
       bottomChord,
     };
+  }, [
+    trussWidth,
+    halfWidth,
+    trussHeight,
+    beamWidthInMetres,
+    pitch,
+    angleInRad,
+    nPanels,
+    panelSpacing,
+  ]);
 
-    const controls: IControls = {
+  const controls: IControls = useMemo(
+    () => ({
       width: {
         id: "width",
         position: new Vector3(halfWidth, 0, 0),
@@ -151,16 +157,23 @@ function App() {
           shiftKey: boolean
         ) => {
           if (shiftKey) newHalfWidth = Math.round(newHalfWidth);
-          setTrussWidth(newHalfWidth * 2);
+
           if (ctrlKey) {
             const scale = newHalfWidth / halfWidth;
-            setMaxPanelSpacing((prev) => prev * scale);
-          }
+            const newPanelSpacing = panelSpacing * scale;
+            if (
+              limits.spacing[0] < newPanelSpacing &&
+              newPanelSpacing < limits.spacing[1]
+            ) {
+              setMaxPanelSpacing((prev) => prev * scale);
+              setTrussWidth(newHalfWidth * 2);
+            }
+          } else setTrussWidth(newHalfWidth * 2);
         },
       },
       pitch: {
         id: "pitch",
-        position: new Vector3(0, apexY, 0),
+        position: new Vector3(0, trussHeight, 0),
         axis: "y",
         limits: limits.pitchRatio,
         maxSize: beamWidthInMetres * 1.1,
@@ -186,14 +199,9 @@ function App() {
           setMaxPanelSpacing(dist);
         },
       },
-    };
-
-    return {
-      specs: trussSpecification,
-      ctrl: controls,
-    };
-  }, [trussWidth, pitch, maxPanelSpacing, beamWidthInMetres, limits]);
-
+    }),
+    [halfWidth, trussHeight, beamWidthInMetres, panelSpacing, limits]
+  );
   return (
     <div className="App">
       <header className="App-header">
@@ -235,7 +243,7 @@ function App() {
           <Palette />
         </button>
       </header>
-      <Viewer data={data} settings={settings} />
+      <Viewer data={{ specs, ctrl: controls }} settings={settings} />
     </div>
   );
 }
