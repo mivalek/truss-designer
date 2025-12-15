@@ -1,7 +1,7 @@
 import { RefObject, useRef, useState } from "react";
 import CanvasSetup from "./CanvasSetup";
-import { IBeam, ITrussSpecification } from "../types/ITrussSpecification";
-import { IControls } from "../types/IControls";
+import { IBeam } from "../types/ITrussSpecification";
+import { IData } from "../types/IData";
 import ControlHandle from "./ControlHandle";
 import { ISettings } from "../types/ISettings";
 import { TrussPreview } from "./Truss.Preview";
@@ -9,16 +9,7 @@ import { printAngle } from "../lib/utils";
 import { useCursor } from "@react-three/drei";
 import { ThreeEvent } from "@react-three/fiber";
 
-function Viewer({
-  data,
-  settings,
-}: {
-  data: {
-    specs: ITrussSpecification;
-    ctrl: IControls;
-  };
-  settings: ISettings;
-}) {
+function Viewer({ data, settings }: { data: IData; settings: ISettings }) {
   const [hoveredCtrl, setHoveredCtrl] = useState<string | null>(null);
   const [cameraMoving, setCameraMoving] = useState(false);
   const [dragging, setDragging] = useState(false);

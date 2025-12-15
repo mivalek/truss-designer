@@ -1,7 +1,6 @@
 import { IBeam, ITrussSpecification } from "../types/ITrussSpecification";
 import { Euler } from "three";
 import Beam from "./Beam";
-import { getBoxSize } from "../lib/utils";
 import { Dispatch, SetStateAction } from "react";
 
 export function TrussPreview({
@@ -23,7 +22,9 @@ export function TrussPreview({
       <group scale={[1, 1, 1.015]}>
         <Beam
           name={trussSpecs.bottomChord.id}
-          args={getBoxSize(trussSpecs.bottomChord)}
+          length={trussSpecs.bottomChord.length}
+          width={trussSpecs.bottomChord.size}
+          position={trussSpecs.bottomChord.position}
           rotation={new Euler(0, 0, trussSpecs.bottomChord.rotation)}
           color={
             showColour || hoveredID === trussSpecs.bottomChord.id
@@ -37,7 +38,8 @@ export function TrussPreview({
           <Beam
             name={beam.id}
             key={beam.id}
-            args={getBoxSize(beam)}
+            length={beam.length}
+            width={beam.size}
             position={beam.position}
             rotation={new Euler(0, 0, beam.rotation)}
             color={showColour || hoveredID === beam.id ? "red" : undefined}
@@ -51,7 +53,8 @@ export function TrussPreview({
           <Beam
             key={beam.id}
             name={beam.id}
-            args={getBoxSize(beam)}
+            length={beam.length}
+            width={beam.size}
             position={beam.position}
             rotation={new Euler(0, 0, beam.rotation)}
             color={showColour || hoveredID === beam.id ? "green" : undefined}
@@ -65,7 +68,8 @@ export function TrussPreview({
           <Beam
             key={beam.id}
             name={beam.id}
-            args={getBoxSize(beam)}
+            length={beam.length}
+            width={beam.size}
             position={beam.position}
             rotation={new Euler(0, 0, beam.rotation)}
             color={showColour || hoveredID === beam.id ? "blue" : undefined}
